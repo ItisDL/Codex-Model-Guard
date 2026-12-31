@@ -2,6 +2,7 @@
 import json
 import os
 from pathlib import Path
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -26,6 +27,7 @@ class HoldTests(unittest.TestCase):
                       provider="local",name="独立对话")
         self.env=dict(os.environ,CODEX_HOME=str(home),NERFED_PROBE_PROCESS="")
         self.gen=uuid.uuid4().hex
+        self.discover=g.discover
         original=patch.multiple(g,HOME=home,ROOT=root,NOTICES=root/"notices",PREFS=root/"settings.json",
                                 HOOKS=home/"hooks.json",discover=lambda *_:{self.job["id"]:self.job})
         original.start()
@@ -69,6 +71,65 @@ class HoldTests(unittest.TestCase):
         self.assertEqual(proc.wait(timeout=6),0)
         self.assertEqual(proc.stdout.read().strip(),b"")
         self.assertEqual(proc.stderr.read(),b"")
+
+    def test_two_live_conversations_and_real_scheduler(self):
+        # Real SQLite discovery, rollout lifecycle, scheduler, classification and hook processes.
+        # Supply only the detector responses locally. No account or provider is involved.
+        other=dict(self.job,id=str(uuid.uuid4()),turn=str(uuid.uuid4()),model="gpt-6.2-sol")
+        home=g.HOME/"测试 数据库"
+        home.mkdir()
+        (home/"state_9.sqlite").touch()
+        db=sqlite3.connect(home/"state_10.sqlite")
+        try:
+            db.execute("CREATE TABLE threads(id TEXT,model TEXT,model_provider TEXT,name TEXT,"
+                       "thread_source TEXT,archived INTEGER,rollout_path TEXT,updated_at INTEGER)")
+            for job in (self.job,other):
+                log=home/(job["id"]+".jsonl")
+                log.write_text(json.dumps(dict(type="event_msg",payload=dict(type="task_started",
+                               turn_id=job["turn"])))+"\n",encoding="utf-8")
+                db.execute("INSERT INTO threads VALUES(?,?,?,?,?,?,?,?)",(job["id"],job["model"],
+                           job["provider"],job["name"],"user",0,str(log),int(time.time())))
+            db.commit()
+        finally:
+            db.close()
+        attempts={self.job["id"]:0,other["id"]:0}
+        def detector_reply(thread_id,**_):
+            attempts[thread_id]+=1
+            target=other if thread_id==other["id"] else self.job
+            # Sol passes initially. Astra is below the cutoff, then exactly at 50%.
+            score=.50 if target is other or attempts[thread_id]>1 else .4999
+            scores=[dict(model=j["model"],probability=score if j is target else .1)
+                    for j in (self.job,other)]
+            return dict(record=dict(thread=target),analysis=dict(used_outputs=1,results=scores,
+                        unknown_probability=.9-score))
+        with (patch.object(g,"discover",self.discover),
+              patch.object(g,"preflight",return_value=True),
+              patch.object(g,"probe",g.sample),
+              patch.multiple(g.detector(),CODEX_HOME=str(home),run_probe=detector_reply)):
+            first=g.tick()
+            self.assertEqual((first["status"],first["active"],first["due"]),("OK",2,2))
+            self.assertTrue(g.current(self.job,self.gen)["held"])
+            self.assertFalse(g.current(other,self.gen)["held"])
+            proc=self.spawn(dict(self.event,hook_event_name="PreModelRequest"))
+            unaffected=self.spawn_unheld(other)
+            self.assertEqual(unaffected.returncode,0)
+            self.assertFalse(unaffected.stdout.strip())
+            self.assertIsNone(proc.poll())
+            self.assertEqual(g.tick()["due"],0)
+            held=g.read(self.path)
+            held["started"]-=601
+            g.save(self.path,held)
+            result=g.tick()
+            self.assertEqual(result["due"],1)
+            self.assertEqual(result["results"][0]["change"],"RESUME")
+            self.assertTrue(result["results"][0]["was_waiting"])
+            self.assertEqual(attempts,{self.job["id"]:2,other["id"]:1})
+            self.released(proc)
+
+    def spawn_unheld(self,job):
+        event=dict(self.event,turn_id=job["turn"],session_id=job["id"],model=job["model"])
+        return subprocess.run([sys.executable,"-I","-B","-X","utf8",str(g.HERE),"hook"],
+                              input=json.dumps(event).encode(),capture_output=True,env=self.env,timeout=5)
 
     def test_auto_retry_then_normal(self):
         self.assertEqual(self.decision("OUTSIDE")["change"],"PAUSE")

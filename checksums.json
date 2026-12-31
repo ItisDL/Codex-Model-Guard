@@ -26,7 +26,7 @@
     },
     {
       "path": "plugins/codex-model-guard/runtime/codex-model-guard/scripts/dashboard_server.py",
-      "sha256": "2ad81e277067385e17796b1e4e6cddf70bb1e973688b8afc2675bc0fdab670dc"
+      "sha256": "9d7142e6bde67a87423cf06fd5d0dfe7fae1135e8dff55f70687a4092935ebae"
     },
     {
       "path": "plugins/codex-model-guard/runtime/codex-model-guard/scripts/guard.py",
@@ -42,7 +42,7 @@
     },
     {
       "path": "plugins/codex-model-guard/runtime/codex-model-guard/scripts/test_panel.py",
-      "sha256": "c5a54bb3fb5191ae11a89aa4410a1ba229cb098c47a07789ba7e412911b64ef2"
+      "sha256": "78698afa2296d285d44057052cec1244b77eacfcfb29566404e1b032b90ae195"
     },
     {
       "path": "plugins/codex-model-guard/runtime/codex-nerfed-win/LICENSE",

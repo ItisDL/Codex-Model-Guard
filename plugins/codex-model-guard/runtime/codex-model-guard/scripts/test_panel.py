@@ -393,6 +393,12 @@ class PanelTests(unittest.TestCase):
                     self.assertEqual(data["settings"]["normal"],15)
                     self.assertEqual(post(self.body("resume")),200)
                     self.assertFalse(json.loads(request("GET","/api/status")[1])["active"][0]["held"])
+                    # Even within the one-second cache window, external stop/start wins.
+                    with patch.object(panel,"EXPIRY",float("inf")):
+                        (g.ROOT/"enabled.json").unlink()
+                        self.assertIsNone(json.loads(request("GET","/api/status")[1])["generation"])
+                        g.save(g.ROOT/"enabled.json",{"generation":"restarted"})
+                        self.assertEqual(json.loads(request("GET","/api/status")[1])["generation"],"restarted")
                     self.sample.assert_not_called()
                     self.doctor.assert_not_called()
                 finally:

@@ -71,10 +71,12 @@ with tempfile.TemporaryDirectory(prefix="guard CI ") as folder:
         mcp=json.loads((mac.CATALOG/mac.PREFIX/".mcp.json").read_bytes())["mcpServers"]["model_guard"]
         response=subprocess.check_output([mcp["command"],*mcp["args"],"status"],timeout=20)
         assert json.loads(response)["已启用扫描"]
+        previous=json.loads((mac.BASE/"enabled.json").read_bytes())["generation"]
         service("stop")
-        assert not (mac.BASE/"enabled.json").exists() and mac.panel_status()
+        assert not (mac.BASE/"enabled.json").exists() and mac.panel_status()["generation"] is None
         service("start")
         stamp=(mac.BASE/"enabled.json").read_bytes()
+        assert previous!=json.loads(stamp)["generation"]==mac.panel_status()["generation"]
         def idle():
             status=subprocess.check_output(["launchctl","print",mac.domain()+"/"+mac.plist(False).stem])
             return b"state = running" not in status

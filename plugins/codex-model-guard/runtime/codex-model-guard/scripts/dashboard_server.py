@@ -249,7 +249,8 @@ def snapshot():
 def get_data():
     global CACHE,EXPIRY
     with LOCK:
-        if time.monotonic() >= EXPIRY:
+        # A service stop or restart must be visible to MCP and the dashboard immediately.
+        if time.monotonic() >= EXPIRY or CACHE.get("generation") != g.generation_id():
             CACHE = snapshot()
             EXPIRY = time.monotonic()+1
         return CACHE

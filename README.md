@@ -1,6 +1,6 @@
 # Codex Model Guard · 模型守护
 
-**Windows 上的 Codex 本地插件**　·　[下载 v1.2.0](https://github.com/ostwa1d/Codex-Model-Guard/releases/tag/v1.2.0)　·　[安装](#安装)　·　[题库与致谢](#题库与致谢)　·　[MIT](LICENSE)
+**Windows 与 Apple Silicon Mac 上的 Codex 本地插件**　·　[下载 v1.3.0](https://github.com/ostwa1d/Codex-Model-Guard/releases/tag/v1.3.0)　·　[安装](#安装)　·　[题库与致谢](#题库与致谢)　·　[MIT](LICENSE)
 
 用一张实时看板跟踪活跃对话的模型指纹。查看最像的模型、Sol 和 Astra 的家族概率，按对话查日志，选择仅记录异常或在下一个同步钩子暂停。深浅色跟随系统，适合常驻 Codex 侧栏。
 
@@ -59,9 +59,11 @@
 
 ## 从旧版升级
 
-先运行 `.\Install.ps1` 更新插件，再运行 `.\Service.ps1 Update` 同步现有后台文件。更新程序只替换能识别的旧版文件，保留备份，检测中会跳过服务升级。更新时会重启正在运行的本机看板。浏览器中已有的旧版看板需要刷新。默认保留已信任的两个钩子定义和全部用户设置。
+**Windows**　先运行 `.\Install.ps1` 更新插件，再运行 `.\Service.ps1 Update` 同步现有后台文件。更新程序只替换能识别的旧版文件，保留备份，检测中会跳过服务升级。更新时会重启正在运行的本机看板。浏览器中已有的旧版看板需要刷新。默认保留已信任的两个钩子定义和全部用户设置。
 
 本机旧技能的守护路径继续使用 `~/.codex/skills/codex-model-guard/scripts`，其独立新版检测器放在 `~/.codex/model-guard/detector-v6`。原版独立技能的 Git 仓库不变。新部署的守护服务则使用 `~/.codex/model-guard/runtime` 中的配套文件。
+
+**Apple Silicon Mac**　在新版解压目录执行 `sh install.sh` 更新插件，再执行 `sh service.sh update` 更新已安装的后台。更新期间保留扫描开关、设置与当前暂停记录。检测进行中时请等本次完成。保持安装时的 Python 路径和 CODEX_HOME 不变，更新后检查两个钩子的路径与信任状态。
 
 ## 题库与判断
 
@@ -71,40 +73,67 @@
 
 ## 安装
 
-要求本机有已登录的 Codex、支持 `codex plugin` 命令的 CLI、Python 3.10 或更新版本（含 python.exe 与 pythonw.exe）、Windows 任务计划程序和 Node.js 20 或更高版本。优先使用 Codex 自带 Node.js，找不到时从 PATH 中查找 node.exe。已验证版本为 Codex CLI 0.177.4 和 Python 3.13。无需额外 Python 包。定时服务使用当前 Windows 用户默认的 `%USERPROFILE%\.codex`。
+下载对应的 ZIP 并完整解压，在解压目录运行命令。两个平台都需要已登录且支持 `codex plugin` 的 Codex CLI、Python 3.10+ 和 Node.js 20+。先在 Codex 打开一次本地对话，确保本机的会话数据库已初始化。日常使用无需额外 Python 包。已使用旧版的电脑请先看[升级步骤](#从旧版升级)。
 
-解压整个发行包，用 PowerShell 进入包含本说明的文件夹。先运行
+| 平台 | 安装包 | 后台调度 |
+| --- | --- | --- |
+| Windows x64 | [Windows.zip](https://github.com/ostwa1d/Codex-Model-Guard/releases/download/v1.3.0/Codex-Model-Guard-1.3.0-Windows.zip) | 当前用户的 Windows 计划任务 |
+| Apple Silicon Mac | [macOS-arm64.zip](https://github.com/ostwa1d/Codex-Model-Guard/releases/download/v1.3.0/Codex-Model-Guard-1.3.0-macOS-arm64.zip) | 图形登录用户的两个 LaunchAgent |
+
+[SHA-256 校验值](https://github.com/ostwa1d/Codex-Model-Guard/releases/download/v1.3.0/SHA256SUMS.txt) 可与 PowerShell 的 `Get-FileHash` 或 macOS 的 `shasum -a 256` 对照。发行包只含源文件、题库和脚本，未提供签名或公证的安装程序。
+
+### Windows
+
+使用 PowerShell。请确保 `python.exe` 和 `pythonw.exe` 来自同一安装目录，任务计划程序可用。定时服务使用当前用户的 `%USERPROFILE%\.codex`。
 
 ```powershell
 .\Install.ps1
 .\Service.ps1 Status
 ```
 
-安装程序校验清单内的文件，将本地插件源复制到 `~/.codex/model-guard/plugin-source`，通过 Codex CLI 添加该本地插件市场并安装插件。安装后可以移动解压目录。已打开的聊天如未显示入口，另开一个本地对话。若仍未显示，重启 Codex 后再查看已安装的插件。已配置过守护的电脑请按上方的升级步骤同步后台。请检查 Codex 中的钩子信任状态。
+### Apple Silicon Mac
 
-**新机器只有在决定启动自动检测后**才执行下列步骤。每次指纹采样约消耗 2–3 次短回答的额度，多个活跃对话分别计算。探测会经本机 Codex 调用模型，使用目标对话的临时分支。安装与查询不会主动触发采样。
+在原生 ARM64 终端运行，无需 sudo。使用能长期保留的原生 `python3` 与 `node`，确保 `codex` 在 PATH 中可用。以下三项架构检查都应输出 `arm64`。
 
-```powershell
-.\Service.ps1 Install
-.\Service.ps1 Status
+```sh
+uname -m
+python3 -c 'import platform; print(platform.machine())'
+node -p process.arch
+sh install.sh
+sh service.sh status
 ```
 
-首次配置会将运行文件放入 `~/.codex/model-guard/runtime`，注册当前用户的扫描任务与看板任务，并合并两个钩子定义。检查 Codex 中的 PreModelRequest 和 PreToolUse，只在确认其指向本机上述运行目录内的 `guard.py hook` 后再授予信任。已有旧版会沿用 `~/.codex/skills/codex-model-guard/scripts`。插件不会替你批准钩子，也不在缓存内另注册一组钩子。
+请用包内的 `install.sh` 注册插件。它会为 Mac 生成使用本机 Python 绝对路径的 MCP 入口。直接从仓库根目录注册市场会使用 Windows 默认命令。若使用自定义 `CODEX_HOME`，安装、日常操作及卸载时应指向同一目录。Mac 上的后台任务写入 `~/Library/LaunchAgents`，用户登录后由 launchd 加载，注销或电脑睡眠期间无法按时采样。
 
-**暂停能力有限**。它依赖 Codex 执行下一次同步钩子，等待最多 6 小时。已发出的模型请求、执行中的命令和已输出的内容无法撤回。未信任、超时或没有下一个检查点时可能无法拦住后续输出。以已确认的状态为准。
+### 首次启用自动检测
+
+上述安装只注册插件。两个安装器都会校验文件并将本地插件源复制到 `~/.codex/model-guard/plugin-source`。若新对话中未显示入口，重启 Codex 后可检查已安装的插件。解压目录可移动，建议保留以便维护。
+
+**启用后台后，每次检测会按对话消耗账户额度。** 确认需要自动检测时，在对应平台运行下列命令。新部署的文件位于 `~/.codex/model-guard/runtime`，已有的 Windows 独立技能沿用原路径。
+
+| 平台 | 首次启用 | 检查运行状态 |
+| --- | --- | --- |
+| Windows | `.\Service.ps1 Install` | `.\Service.ps1 Status` |
+| Mac | `sh service.sh install` | `sh service.sh status` |
+
+在 Codex 中审核 `PreModelRequest` 与 `PreToolUse`，仅信任这两项指向本机守护目录的 `guard.py hook` 定义。安装器不会授予信任。打开[实时看板](http://127.0.0.1:18427/) 查看上次调度、检测结果与暂停状态。打开或关闭 Codex 窗口不会切换后台扫描开关。
+
+**暂停的边界**　守护等待下一次匹配的同步钩子，按对话、轮次和本次服务启动标识隔离。点击暂停后先显示请求状态，收到钩子确认才显示已暂停。自动暂停遇到合格样本后解除，手动暂停只由手动继续或停用守护解除。等待中检测失败会重试。正在执行的命令与已发出的请求无法撤回。
+
+单次等待上限为 6 小时。超时后保留暂停请求，工具钩子返回拒绝，模型请求钩子仅返回诊断消息。未授予信任、客户端提前终止钩子或没有下一个检查点时，无法保证阻止后续输出。参见 [Codex 钩子文档](https://learn.chatgpt.com/docs/hooks)。
 
 ## 维护与卸载
 
-| PowerShell 命令 | 作用 |
-| --- | --- |
-| `.\Service.ps1 Status` | 查看任务、钩子与扫描状态，不发起探测 |
-| `.\Service.ps1 Panel` | 启动已部署服务的本地看板 |
-| `.\Service.ps1 Stop` | 关闭后台扫描并解除守护等待，保留看板与记录 |
-| `.\Service.ps1 Start` | 重新启用已有的扫描任务 |
-| `.\Uninstall.ps1` | 卸载插件和本地市场注册，保留后台服务、记录和本机源码 |
-| `.\Service.ps1 Remove` | 单独停用守护并移除两项计划任务和对应的守护钩子定义，保留记录。也会影响原来安装的守护，仅在明确不再需要时执行 |
+| Windows PowerShell | Mac 终端 | 作用 |
+| --- | --- | --- |
+| `.\Service.ps1 Status` | `sh service.sh status` | 查看任务、钩子与扫描状态，不发起探测 |
+| `.\Service.ps1 Panel` | `sh service.sh panel` | 启动已部署服务的本地看板 |
+| `.\Service.ps1 Stop` | `sh service.sh stop` | 关闭后台扫描并解除守护等待，保留看板与记录 |
+| `.\Service.ps1 Start` | `sh service.sh start` | 重新启用已有的扫描任务 |
+| `.\Service.ps1 Remove` | `sh service.sh remove` | 停用守护，移除两项后台任务和对应钩子，保留记录 |
+| `.\Uninstall.ps1` | `sh uninstall.sh` | 卸载插件和本地市场注册，保留后台服务、记录和本机源码 |
 
-若要同时停用守护并卸载插件，先运行 `.\Service.ps1 Remove`，再运行 `.\Uninstall.ps1`。仅在插件管理中禁用或移除入口时，已有的后台监测仍会按原计划运行。
+完整停用时先移除服务，再卸载插件。仅在插件管理中禁用或移除入口时，已有的后台监测仍会按原计划运行。
 
 ## 隐私与本机访问
 
@@ -122,23 +151,24 @@
 - 三个工具按需读取本机回环接口，无法改设置或触发重测，不读取面板控制密钥。调用明细工具会把相应对话标题与检测信息带入当前 Codex 对话。查询总览不返回标题。
 - 本包没有附带用户的会话、原始采样结果、登录信息、设置或信任记录。运行时数据由本机保存在 `~/.codex/model-guard` 和 `~/.codex/nerfed-win`。
 - 守护脚本和网页位于 `plugins/codex-model-guard/runtime/codex-model-guard/scripts`。运行目录和插件缓存分开。安装程序只自动替换可识别的旧版文件，遇到未识别的本地修改会停止。
-- 本地市场结构参见 [OpenAI 插件打包文档](https://developers.openai.com/plugins/build/plugins)。项目在 GitHub 发布源码和 Windows 安装包，需通过本地市场安装。
+- 本地市场结构参见 [OpenAI 插件打包文档](https://developers.openai.com/plugins/build/plugins)。项目在 GitHub 发布源码、Windows 和 macOS ARM64 安装包，需通过本地市场安装。
 
-## 离线验证
+## 测试与验证
 
-在本目录运行下列命令。测试使用模拟数据和临时回环端口，不发起模型请求。
+[GitHub Actions](https://github.com/ostwa1d/Codex-Model-Guard/actions/workflows/checks.yml) 在 Windows x64、macOS 15 ARM64、macOS 26 ARM64 上校验原生架构，构建两个发行包，并从对应包解压后运行安装检查。Windows 使用临时目录验证插件安装、后台文件部署和插件卸载，Mac 在临时用户目录中验证插件、MCP、LaunchAgent 注册、启停、更新与移除。
 
-```powershell
-python.exe -I -B -X utf8 .\tests\test_quality.py -v
-python.exe -I -B -X utf8 .\tests\test_plugin.py -v
-python.exe -I -B -X utf8 .\plugins\codex-model-guard\runtime\codex-model-guard\scripts\test_panel.py -v
-codex plugin list --marketplace model-guard-local --json
+在仓库根目录运行以下测试，Mac 上将 `python` 换为 `python3`。包含 20 轮离线回归、进程间暂停与恢复测试，以及真实 Codex CLI 连接回环地址的模拟模型。CLI 测试使用临时用户目录、空账户和专用测试钩子，检查实际的模型请求、工具调用等待与放行顺序。测试不使用付费模型，也不覆盖已登录桌面客户端的所有行为。
+
+```sh
+python -I -B -X utf8 tests/review.py
+python -I -B -X utf8 tests/test_hold.py -v
+python -I -B -X utf8 tests/test_codex.py
 ```
 
-运行 `python.exe -I -B -X utf8 .\tests\review.py` 可依次执行 20 轮专题检查。另可运行 `python.exe -B -X utf8 .\tests\test_layout.py`，用已安装的 Playwright 和 Microsoft Edge 验证明暗模式、窄屏、宽屏及动态内容尺寸。日常使用看板无需安装 Playwright。
+另可运行 `python -B -X utf8 tests/test_layout.py` 检查明暗模式、窄屏、宽屏、动态内容尺寸和一秒刷新。此测试需 Playwright，Windows 使用 Edge，Mac 使用 Playwright 的 Chromium headless shell。测试环境所用版本与命令见 [Actions 配置](https://github.com/ostwa1d/Codex-Model-Guard/blob/main/.github/workflows/checks.yml)。
 
 ## 开发与分发
 
-脚本、看板与离线测试都包含在仓库中。修改插件文件后，先暂存需要分发的文件，再运行 `python -I -B -X utf8 tests/update_manifest.py` 重建安装清单。用 `python -I -B -X utf8 tests/review.py` 做离线验证。可在临时 `CODEX_HOME` 下执行 `.\Service.ps1 Stage` 测试部署，这一步不会注册计划任务或钩子。清单校验用于检查文件一致性，不能证明下载来源可信。
+脚本、看板与离线测试都包含在仓库中。修改插件文件后，先暂存需要分发的文件，再运行 `python -I -B -X utf8 tests/update_manifest.py` 重建安装清单。用 `python -I -B -X utf8 tests/review.py` 做离线验证。可在临时 `CODEX_HOME` 下执行 `.\Service.ps1 Stage` 或 `sh service.sh stage` 测试部署，这一步不会注册计划任务或钩子。清单校验用于检查文件一致性，不能证明下载来源可信。
 
 本项目新增代码采用 [MIT 许可](LICENSE)。随包分发的各上游成果保留各自的版权与许可。重新打包时请保留 [第三方声明与许可文件](plugins/codex-model-guard/runtime/codex-nerfed-win/THIRD_PARTY_NOTICES.md)。提交新题库时请注明原始项目、作者、许可证、来源版本、改动和校准依据。

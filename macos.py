@@ -158,10 +158,16 @@ def plugin(remove=False):
 
 def node():
     bundled=Path.home()/".cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin/node"
-    path=str(bundled) if bundled.is_file() else executable("node")
-    info=run(path,"-p","process.arch+' '+process.versions.node",capture=True).stdout.strip().split()
-    require(info[0]=="arm64" and int(info[1].split(".")[0])>=20,"Use an arm64 Node.js 20+ installation")
-    return path
+    for path in (str(bundled), shutil.which("node")):
+        if not path or not Path(path).is_file() or not Path(path).is_absolute():
+            continue
+        try:
+            info=run(path,"-p","process.arch+' '+process.versions.node",capture=True).stdout.split()
+            if len(info)==2 and info[0]=="arm64" and int(info[1].split(".")[0])>=20:
+                return path
+        except (OSError,ValueError,subprocess.SubprocessError):
+            continue
+    raise RuntimeError("Use an arm64 Node.js 20+ installation")
 
 
 def agent(panel, cli, node_path):
