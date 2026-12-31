@@ -13,7 +13,7 @@ first = dict(id="sample-a", name="梳理季度研究报告", model="gpt-6.3-astr
 second = dict(first, id="sample-b", name="生成月度销售图表", turn="b", model="gpt-6.2-sol", phase="paused",
               held=True, verdict="mismatch", sol=.012, astra=.0083, top="gpt-5.6-luna", p=.9615,
               unknown=.018, due=now+300, checked="2026-12-31T14:04:40+08:00")
-status = dict(updated=now, last="2026-12-31T14:09:20+08:00", health="OK", generation="sample", active=[first,second],
+status = dict(updated=now, last="2026-12-31T14:09:20+08:00", health="OK", generation="sample", active=[second,first],
               choices=[5,10,15,20,30,45,60,90,120], settings=dict(normal=30,paused=10,auto=True,version=0),
               recent=[],events=[dict(second,kind="PAUSE",timestamp=(now-300)*1000),
                                 dict(first,kind="PASS",timestamp=(now-600)*1000)])
@@ -28,11 +28,10 @@ def serve(route):
 with sync_playwright() as pw:
     browser=pw.chromium.launch(channel="msedge",headless=True,args=["--disable-background-networking"])
     for theme in ("light","dark"):
-        page=browser.new_page(color_scheme=theme,timezone_id="Asia/Shanghai",viewport={"width":1100,"height":1600},device_scale_factor=1.25)
+        page=browser.new_page(color_scheme=theme,timezone_id="Asia/Shanghai",viewport={"width":1100,"height":840},device_scale_factor=1.25)
         page.route("**/*",serve)
         page.goto("http://panel.test/")
         page.wait_for_selector(".measure .closest")
-        end=page.locator(".conversations").bounding_box()
-        page.screenshot(path=root/f"docs/dashboard-{theme}.png",clip=dict(x=0,y=0,width=1100,height=end["y"]+end["height"]+14))
+        page.screenshot(path=root/f"docs/dashboard-{theme}.png")
         page.close()
     browser.close()

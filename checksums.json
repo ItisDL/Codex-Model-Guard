@@ -34,7 +34,7 @@
     },
     {
       "path": "plugins/codex-model-guard/runtime/codex-model-guard/scripts/panel.html",
-      "sha256": "1b5c6d8a5991f54e50b0a6b576b41a3cc3aa6e215b59fb7f957c0a8bebd8682d"
+      "sha256": "fefebc2f4af1679892cdd6c2381c2ca9ce948963f6b8d4a7250db5a07e6ebf27"
     },
     {
       "path": "plugins/codex-model-guard/runtime/codex-model-guard/scripts/schedule.ps1",

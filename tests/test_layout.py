@@ -39,6 +39,8 @@ def route_request(route):
     if req.url=="http://panel.test/":
         return route.fulfill(content_type="text/html; charset=utf-8",body=file.read_text(encoding="utf-8"))
     if req.url.endswith("/api/status"):
+        if outcome[0]=="offline":
+            return route.fulfill(status=503,json={"error":"暂不可用"})
         return route.fulfill(json=data)
     if req.url.endswith("/api/control"):
         body=req.post_data_json
@@ -57,7 +59,7 @@ measure="""()=>{let box=s=>document.querySelector(s).getBoundingClientRect();
 stress="""()=>{
 const states=[],capture=()=>{
  const items=['.prefs','#apply','.conversations','#listSlot','#rows','.logpanel','#feed','.bar'].map(s=>{const r=document.querySelector(s).getBoundingClientRect();return [r.x,r.y,r.width,r.height]});
- const overflow=[...document.querySelectorAll('body,.prefs,#settings,#hint,#feedback,#rows,.filterbar,.run,.manualButtons,.bar,.cardhead,#listSlot,.logpanel,#feed,.cmd,.stateCell,.measure,#follow,.tag,.bankNote')].filter(e=>e.clientWidth&&(e.scrollWidth-e.clientWidth>1||(['hint','feedback'].includes(e.id)&&e.scrollHeight-e.clientHeight>1))).map(e=>[e.id||e.className||e.tagName,e.scrollWidth-e.clientWidth,e.scrollHeight-e.clientHeight]);
+ const overflow=[...document.querySelectorAll('body,.prefs,#prefsToggle,#policySummary,.seg,.seg button,#settings,#hint,#feedback,#rows,.filterbar,.run,.manualButtons,.bar,.cardhead,#listSlot,.logpanel,#feed,.stateCell,.measure,#follow,.tag,.bankNote')].filter(e=>e.clientWidth&&(e.scrollWidth-e.clientWidth>1||(['hint','feedback'].includes(e.id)&&e.scrollHeight-e.clientHeight>1))).map(e=>[e.id||e.className||e.tagName,e.scrollWidth-e.clientWidth,e.scrollHeight-e.clientHeight]);
  const table=document.querySelector('.columnHead');
  if(table&&table.clientWidth){
    const b=table.getBoundingClientRect(), outer=document.querySelector('.conversations').getBoundingClientRect();
@@ -105,7 +107,7 @@ drawRows();countdown();drawLog(true);capture();
 $('feed').querySelector('summary').click();capture();
 $('feed').querySelector('.entry summary').click();capture();
 $('feed').scrollTop=180;$('rows').scrollTop=220;capture();
- for(const [which,number] of [['live',44],['recent',11],['all',55]]){
+ for(const [which,number] of [['live',44],['attention',22],['recent',11],['all',55]]){
   document.querySelector('[data-scope="'+which+'"]').click();capture();
   if(document.querySelectorAll('.run').length!==number)throw Error('wrong filter '+which);
  }
@@ -119,10 +121,19 @@ with sync_playwright() as pw:
         page.route("**/*",route_request)
         page.on("pageerror",lambda e: errors.append(str(e)))
         data=sample()
-        outcome=["ok"]
+        outcome=["offline"]
         page.goto("http://panel.test/")
-        page.wait_for_selector("#rows .run",timeout=5000)
         page.evaluate("()=>{for(let i=1;i<30;i++)clearInterval(i)}")
+        page.wait_for_selector('#offline',timeout=5000)
+        verify(page.is_disabled('#apply') and '无法读取' in page.inner_text('#rows'), 'first load failure')
+        outcome[0]='ok'
+        page.click('#retry')
+        page.wait_for_selector("#rows .run",timeout=5000)
+        verify(page.is_hidden('#offline') and page.is_hidden('#settings'), 'connected with settings collapsed')
+        verify('常规 30 分钟' in page.inner_text('#policySummary'), 'saved policy summary')
+        page.focus('#prefsToggle')
+        page.keyboard.press('Enter')
+        verify(page.is_visible('#settings') and page.get_attribute('#prefsToggle','aria-expanded')=='true','expand settings')
         verify("GPT-6.3 Astra" in page.inner_text('.measure .closestModels'),"top model missing")
         for width in widths:
             page.set_viewport_size({"width":width,"height":1080 if width in (320,375,390,781,1050) else (740 if width%2 else 1230)})
@@ -137,10 +148,14 @@ with sync_playwright() as pw:
         before=page.evaluate(measure)
         page.select_option("#paused","15")
         verify("尚未生效" in page.inner_text("#hint"),"dirty")
+        page.click('#prefsToggle')
+        verify('未保存' in page.inner_text('#prefsLabel') and '复查 10 分钟' in page.inner_text('#policySummary'), 'pending vs effective settings')
+        page.click('#prefsToggle')
         page.click("#apply")
         verify(page.get_attribute("#apply","aria-busy")=="true","busy")
         page.wait_for_selector('#apply[data-mode="ok"]',timeout=2500)
         verify(page.input_value("#paused")=="15" and "已保存" in page.inner_text("#hint"),"save")
+        verify('复查 15 分钟' in page.inner_text('#policySummary'),'updated summary')
         verify(page.evaluate(measure)==before,"save moved layout")
         page.click("#apply")
         verify("已是最新" in page.inner_text("#apply"),"same")
@@ -161,10 +176,34 @@ with sync_playwright() as pw:
         verify(page.locator("#feed .entry").count()==9,"filter")
         page.click("#groups")
         verify(page.locator("#feed .bundle").count()==4,"groups")
-        page.evaluate("()=>{data.active[0].name='很长的对话名'.repeat(12);drawRows();countdown();connect(false);form()}")
-        verify(page.is_disabled("#apply"),"offline")
-        page.evaluate("()=>{connect(true);form();drawRows()}")
-        verify(not page.is_disabled('#apply'),"reconnect")
+        page.select_option('#thread','1')
+        page.select_option('#filter','mismatch')
+        page.fill('#search','不存在的记录')
+        verify(page.is_visible('#feed .empty') and page.is_visible('#clearFilters'),'no matches')
+        page.click('#clearFilters')
+        verify(page.is_hidden('#clearFilters') and page.locator('#feed .bundle').count()==4 and page.input_value('#search')=='','clear filters')
+        for query in ('GPT-6.3 Astra','gpt-6.3-astra'):
+            page.fill('#search',query)
+            verify(int(page.inner_text('#matches'))==len(data['events'])+1, 'search '+query)  # Includes live insertion above.
+        page.fill('#search','年度总结')
+        verify(page.locator('#feed .bundle').count()==1,'narrow search')
+        page.click('#clearFilters')
+        page.locator('#feed summary').first.focus()
+        page.keyboard.press('Enter')
+        page.evaluate('data.events[0].name="新标题";drawLog()')
+        verify(page.evaluate("document.activeElement.matches('#feed .bundle[open] > summary')"),'log focus on refresh')
+        page.focus('.run .title')
+        page.evaluate('data.active[0].due+=60;drawRows();countdown()')
+        verify(page.evaluate("document.activeElement.matches('.run .title')"),'conversation focus on refresh')
+        outcome[0]='offline'
+        page.evaluate('refresh()')
+        verify(page.is_disabled('#apply') and page.is_disabled('.recheck') and page.is_visible('#offline'),'offline')
+        verify('上次同步' in page.inner_text('#offlineNote') and page.locator('#feed .bundle').count()==4,'offline history')
+        outcome[0]='ok'
+        page.click('#retry')
+        page.wait_for_selector('#offline',state='hidden',timeout=5000)
+        verify(not page.is_disabled('#apply') and not page.is_disabled('.recheck'),'reconnect')
+        page.evaluate("()=>{data.active[0].name='很长的对话名'.repeat(12);drawRows();countdown()}")
         verify(page.locator('.run .title').get_attribute('title').startswith('很长的对话名'),"long title")
         verify(page.evaluate("()=>document.documentElement.scrollWidth<=innerWidth"),"page width")
         page.click("#fold")
@@ -173,6 +212,26 @@ with sync_playwright() as pw:
         verify(page.is_visible('#rows .empty') and page.is_visible('#rows'),"empty filter and reopen")
         page.click('[data-scope="all"]')
         verify(page.locator('.run').count()==1,"reset filter")
+        page.click('#prefsToggle')
+        page.set_viewport_size({'width':1100,'height':880})
+        page.evaluate('''()=>{
+          const job=data.active[0];job.name='对话 1';
+          data.active.push({...job,id:'paused',name:'对话 2',held:true,phase:'paused',manual:true});
+          drawRows();countdown();
+        }''')
+        verify(page.evaluate("$('rows').scrollHeight===$('rows').clientHeight"),'two conversations fully visible')
+        page.evaluate('''()=>{
+          const job=data.active[0];
+          for(const [id,change] of Object.entries({mismatch:{verdict:'mismatch'},retry:{verdict:'retry'},
+            requested:{held:true,phase:'requested',verdict:'mismatch'},checking:{verdict:'mismatch',scanning:true}}))
+            data.active.push({...job,id,...change});
+          data.recent=[{...job,id:'done',recent:true,phase:'ended',verdict:'mismatch',expires_at:data.updated+90}];
+          drawRows();countdown();
+        }''')
+        page.click('[data-scope="attention"]')
+        verify(page.inner_text('#attentionN')=='4' and page.locator('.run').evaluate_all('(rows)=>rows.map(r=>r.dataset.id)')==['paused','mismatch','retry','requested'], 'attention scope')
+        page.evaluate('data.active.length=1;drawRows();countdown()')
+        verify(page.inner_text('#attentionN')=='0' and page.is_visible('#rows .empty'),'attention resolved')
         page.close()
     browser.close()
 print(json.dumps({"checks":checks,"errors":len(errors),"examples":errors[:8]},ensure_ascii=False))
