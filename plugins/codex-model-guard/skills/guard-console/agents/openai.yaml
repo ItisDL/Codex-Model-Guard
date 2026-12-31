@@ -1,0 +1,4 @@
+interface:
+  display_name: "模型守护"
+  short_description: "打开实时看板，查询对话指纹、暂停状态与复测日志"
+  default_prompt: "使用 $guard-console 打开模型守护看板，汇总最近的异常和恢复情况。"

@@ -1,0 +1,6 @@
+# Byte-for-byte verification of the deployed files must survive Git for Windows.
+* text=auto eol=lf
+/.agents/** -text
+/plugins/** -text
+*.png binary
+*.zip binary
