@@ -1,11 +1,11 @@
-"""Headless Edge regression checks. Simulated responses only, including control writes."""
+"""Headless Edge and Chromium regression checks. Simulated responses only, including control writes."""
 import argparse
 import json
 from pathlib import Path
 import time
 import sys
 import os
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 root = Path(__file__).resolve().parents[1]
 file = Path(os.environ.get("MG_VERIFY_PLUGIN") or root/"plugins/codex-model-guard")/"runtime/codex-model-guard/scripts/panel.html"
@@ -114,9 +114,14 @@ $('search').value='没有结果的筛选';drawLog(true);capture();$('search').va
 data.active=[base];data.recent=[];data.events=savedEvents;drawRows();countdown();drawLog(true);saveDisplay();capture();return states;
 }"""
 with sync_playwright() as pw:
-    browser=pw.chromium.launch(channel="msedge" if sys.platform=="win32" else "chrome",headless=True,args=["--no-first-run","--disable-background-networking"])
+    browser=pw.chromium.launch(channel="msedge" if sys.platform=="win32" else None,headless=True,args=["--no-first-run","--disable-background-networking"])
     for theme in (["dark","light"] if args.mode=="both" else [args.mode]):
         page=browser.new_page(color_scheme=theme,viewport={"width":1000,"height":1080})
+        # Browser time is controlled independently of the hosted Mac's CPU scheduling.
+        page.clock.install(time="2026-12-30T12:00:00Z")
+        page.clock.pause_at("2026-12-30T12:01:00Z")
+        page.add_init_script("""window.guardTimers=[];const schedule=window.setInterval.bind(window);
+            window.setInterval=(...args)=>{const id=schedule(...args);window.guardTimers.push(id);return id}""")
         page.route("**/*",route_request)
         page.on("pageerror",lambda e: errors.append(str(e)))
         data=sample()
@@ -124,9 +129,14 @@ with sync_playwright() as pw:
         page.goto("http://panel.test/")
         page.wait_for_selector("#rows .run",timeout=5000)
         # Status may return an identical cached snapshot. Each successful poll still has its own time.
-        previous=page.inner_text("#synced")
-        page.wait_for_function("previous=>document.getElementById('synced').textContent!==previous",arg=previous,timeout=2300)
-        page.evaluate("()=>{for(let i=1;i<30;i++)clearInterval(i)}")
+        previous=page.text_content("#synced")
+        assert previous and page.evaluate("!document.hidden")
+        page.clock.fast_forward(999)
+        assert page.text_content("#synced")==previous
+        page.clock.fast_forward(1)
+        expect(page.locator("#synced")).not_to_have_text(previous,timeout=5000)
+        page.evaluate("()=>{window.guardTimers.forEach(id=>clearInterval(id))}")
+        page.clock.resume()
         verify(page.evaluate("""()=>{const stamp=$('synced').textContent;connect(false);
             const frozen=$('synced').textContent===stamp;connect(true);return frozen}"""),"last sync changed while offline")
         verify("GPT-6.3 Astra" in page.inner_text('.measure .closestModels'),"top model missing")

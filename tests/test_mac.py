@@ -66,7 +66,6 @@ with tempfile.TemporaryDirectory(prefix="guard CI ") as folder:
         hooks=json.loads((home/"hooks.json").read_bytes())["hooks"]
         assert set(hooks)=={"PreModelRequest","PreToolUse"}
         assert not (home/"auth.json").exists()
-        subprocess.run(["launchctl","kickstart",mac.domain()+"/"+mac.plist(False).stem],check=True)
         wait_for(lambda:(mac.BASE/"heartbeat.json").exists())
         assert json.loads((mac.BASE/"heartbeat.json").read_bytes())["status"]=="OK"
         mcp=json.loads((mac.CATALOG/mac.PREFIX/".mcp.json").read_bytes())["mcpServers"]["model_guard"]
@@ -76,6 +75,10 @@ with tempfile.TemporaryDirectory(prefix="guard CI ") as folder:
         assert not (mac.BASE/"enabled.json").exists() and mac.panel_status()
         service("start")
         stamp=(mac.BASE/"enabled.json").read_bytes()
+        def idle():
+            status=subprocess.check_output(["launchctl","print",mac.domain()+"/"+mac.plist(False).stem])
+            return b"state = running" not in status
+        wait_for(idle)
         service("update")
         wait_for(lambda:mac.panel_status().get("panel_version")=="1.3.0")
         assert stamp==(mac.BASE/"enabled.json").read_bytes()

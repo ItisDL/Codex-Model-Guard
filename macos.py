@@ -242,6 +242,15 @@ def guard(action):
     return run(*FLAGS,GUARD,action)
 
 
+def wait_panel():
+    until=time.monotonic()+70
+    while time.monotonic()<until:
+        if panel_status().get("panel_version")=="1.3.0":
+            return
+        time.sleep(.25)
+    raise RuntimeError("Dashboard unavailable. Check port 18427 and the Codex state database.")
+
+
 def service(action):
     if action=="stage":
         os.environ["MODEL_GUARD_NODE"]=node()
@@ -290,10 +299,13 @@ def service(action):
             for panel in (True,False):
                 if running[panel]:
                     load(panel,specs[panel])
+        if running[1]:
+            wait_panel()
         return
     if action=="install":
         if any(plist(x).exists() for x in (False,True)):
             raise RuntimeError("Service already installed. Use update or start.")
+        require(not panel_status(), "A dashboard is already listening on port 18427")
         deploy(runtime=True)
         guard("prepare")
     else:
@@ -301,15 +313,16 @@ def service(action):
                 "Run ./service.sh install first")
     try:
         load(True,specs[1])
-        for _ in range(60):
-            if panel_status().get("panel_version")=="1.3.0":
-                break
-            time.sleep(.25)
-        else:
-            raise RuntimeError("Dashboard unavailable. Open Codex once to initialize its state database.")
+        wait_panel()
         if action!="panel":
-            load(False,specs[0])
+            was_enabled=(BASE/"enabled.json").exists()
             guard("enable")
+            try:
+                load(False,specs[0])
+            except Exception:
+                if not was_enabled:
+                    guard("disable")
+                raise
     except Exception:
         if action=="install":
             for panel in (False,True):

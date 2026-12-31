@@ -170,10 +170,16 @@ def current(job, gen, raw=None):
     return raw if gen and raw.get("generation") == gen and identity(raw) == identity(job) else {}
 
 
-def has_heartbeat(job):
+def has_heartbeat(job, now=None):
+    gen = generation_id()
+    state = current(job, gen)
+    if not state.get("held"):
+        return False
     beat = read(waiting(job["id"]), {})
-    return (bool(beat.get("generation")) and beat.get("generation") == generation_id() and not beat.get("timed_out") and beat.get("turn") == job["turn"] and 0 <= time.time() - beat.get("time", 0) <= 90
-            and beat.get("time", 0) >= read(statefile(job["id"]), {}).get("hold_since", 0))
+    age = (time.time() if now is None else now) - beat.get("time", 0)
+    return (beat.get("generation") == gen and not beat.get("timed_out")
+            and beat.get("turn") == job["turn"] and 0 <= age <= 90
+            and beat.get("time", 0) >= state.get("hold_since", 0))
 
 
 def deadline(job, gen, cfg):
@@ -468,12 +474,13 @@ def active(row, now):
         return None
     stat = path.stat()
     latest = max(row["updated_at"], stat.st_mtime)
-    # While the gate is holding the thread the transcript itself can be quiet.
-    beat = read(waiting(tid), {})
-    live_gate = (not beat.get("timed_out") and 0 <= now - beat.get("time", 0) <= 90
-                 and bool(beat.get("generation")) and beat.get("generation")==generation_id())
-    if not live_gate and now - latest > 2 * INTERVAL:
-        return None
+    # Only a current, confirmed hold can keep an otherwise stale transcript active.
+    stale = now - latest > 2 * INTERVAL
+    if stale:
+        beat = read(waiting(tid), {})
+        if not has_heartbeat({"id":tid, "turn":beat.get("turn"), "model":row["model"],
+                              "provider":row["model_provider"]}, now):
+            return None
     ctx = None
     for kind, d in lifecycle(path, stat.st_size, stat.st_mtime_ns):
         if kind == "context":
@@ -483,7 +490,7 @@ def active(row, now):
             return None
         if ctx and (ctx.get("turn_id") != d["turn_id"] or ctx.get("model") != row["model"]):
             return None
-        if now - latest > 2 * INTERVAL and beat.get("turn") != d["turn_id"]:
+        if stale and beat.get("turn") != d["turn_id"]:
             return None
         return {"id": tid, "turn": d["turn_id"], "model": row["model"],
                 "provider": row["model_provider"], "name": row["name"]}

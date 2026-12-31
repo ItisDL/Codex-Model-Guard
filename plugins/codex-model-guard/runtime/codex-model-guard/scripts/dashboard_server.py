@@ -328,7 +328,10 @@ class Handler(BaseHTTPRequestHandler):
 
 
 class LocalServer(ThreadingHTTPServer):
-    allow_reuse_address = False
+    # macOS must be able to rebind after launchd restarts a panel with TIME_WAIT clients.
+    # Do not enable SO_REUSEPORT or loosen Windows binding semantics.
+    allow_reuse_address = sys.platform == "darwin"
+    allow_reuse_port = False
 
     def get_request(self):
         conn,addr = super().get_request()

@@ -65,6 +65,7 @@ class HoldTests(unittest.TestCase):
         return proc
 
     def released(self,proc):
+        self.assertFalse(g.has_heartbeat(self.job))
         self.assertEqual(proc.wait(timeout=6),0)
         self.assertEqual(proc.stdout.read().strip(),b"")
         self.assertEqual(proc.stderr.read(),b"")
@@ -110,6 +111,23 @@ class HoldTests(unittest.TestCase):
             with patch.dict(os.environ,NERFED_PROBE_PROCESS="1"):
                 self.assertEqual(g.gate(self.event),{})
         self.assertFalse(g.waiting(self.job["id"]).exists())
+
+    def test_stale_transcript_requires_current_hold(self):
+        tid=self.job["id"]
+        path=g.HOME/(tid+".jsonl")
+        path.touch()
+        old=time.time()-3*g.INTERVAL
+        os.utime(path,(old,old))
+        row=dict(self.job,thread_source="user",archived=False,rollout_path=str(path),
+                 updated_at=old,model_provider=self.job["provider"])
+        self.control("pause")
+        self.assertTrue(g.confirm_wait(tid,self.event,self.gen))
+        with patch.object(g,"lifecycle",return_value=[("task_started",self.event)]):
+            self.assertIsNotNone(g.active(row,time.time()))
+            self.assertIsNone(g.active(dict(row,model_provider="other"),time.time()))
+            self.control("resume")
+            self.assertIsNone(g.active(row,time.time()))
+            self.assertFalse(g.has_heartbeat(self.job))
 
     def test_timeout_remains_distinct(self):
         held=self.decision("OUTSIDE")

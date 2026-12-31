@@ -39,6 +39,8 @@ jobs:
           node -e "console.log(process.arch);if(process.arch!=='${{ matrix.arch }}')process.exit(1)"
           npm install -g @openai/codex@0.180.0 --ignore-scripts --no-fund --no-audit
           codex --version
+      - name: Build and verify both release packages
+        run: python -I -B -X utf8 tests/package.py --ci-extract ${{ runner.os == 'Windows' && 'Windows' || 'macOS-arm64' }}
       - name: Cross-process pause, recovery, timeout and concurrent controls
         run: python -I -B -X utf8 tests/test_hold.py -v
       - name: Real Codex CLI hooks with loopback model
@@ -53,12 +55,18 @@ jobs:
         run: |
           $env:CODEX_HOME = Join-Path $env:RUNNER_TEMP 'model-guard-ci'
           New-Item $env:CODEX_HOME -Type Directory -Force | Out-Null
+          Set-Location -LiteralPath $env:GUARD_PACKAGE
           ./Install.ps1
           ./Service.ps1 Stage
           ./Uninstall.ps1
       - name: Mac plugin, MCP, launchd, stop, restart, update and remove
         if: ${{ !cancelled() && runner.os == 'macOS' }}
-        run: python -I -B -X utf8 tests/test_mac.py
+        run: python -I -B -X utf8 "$GUARD_PACKAGE/tests/test_mac.py"
+      - name: Install Chromium headless shell for macOS
+        if: ${{ !cancelled() && runner.os == 'macOS' }}
+        run: |
+          python -m pip install playwright==1.56.0
+          python -m playwright install --only-shell chromium
       - name: Dashboard light and dark layout
         if: ${{ !cancelled() }}
         run: |

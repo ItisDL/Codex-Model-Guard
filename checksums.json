@@ -26,11 +26,11 @@
     },
     {
       "path": "plugins/codex-model-guard/runtime/codex-model-guard/scripts/dashboard_server.py",
-      "sha256": "fdf808c863bbc7107e00bea21a328cba6c32312c850834342be7759e67e320ca"
+      "sha256": "2ad81e277067385e17796b1e4e6cddf70bb1e973688b8afc2675bc0fdab670dc"
     },
     {
       "path": "plugins/codex-model-guard/runtime/codex-model-guard/scripts/guard.py",
-      "sha256": "f473c2073c8991d590bf125608ee3ac05f22e4a38a5a5266e091347fab340fdf"
+      "sha256": "105bfa6f20c00f807e8897f8e70ed3e036ba30a22f22bb91df3aae99b0789be2"
     },
     {
       "path": "plugins/codex-model-guard/runtime/codex-model-guard/scripts/panel.html",
@@ -58,7 +58,7 @@
     },
     {
       "path": "plugins/codex-model-guard/runtime/codex-nerfed-win/THIRD_PARTY_NOTICES.md",
-      "sha256": "462ac2031a8dbcf23e7dd18e58fd4d1b5a3311cd714aed1f834f2598ba18c97b"
+      "sha256": "9956ec9a78121d2c49d1a1d637fad2999a828b468610c2c6084e0757369a125f"
     },
     {
       "path": "plugins/codex-model-guard/runtime/codex-nerfed-win/bank/LICENSE-ModelTrace.txt",
@@ -130,7 +130,7 @@
     },
     {
       "path": "plugins/codex-model-guard/skills/guard-console/SKILL.md",
-      "sha256": "6847736e30978773a5154bcd1d8ecf77778e881e667027c2f5eda2c9f88a53e5"
+      "sha256": "c7d7cdda033c177a9a4d1be325e8463744e41f8424145243f3818dec43aac603"
     },
     {
       "path": "plugins/codex-model-guard/skills/guard-console/agents/openai.yaml",
