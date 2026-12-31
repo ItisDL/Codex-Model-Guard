@@ -6,11 +6,11 @@
     },
     {
       "path": "plugins/codex-model-guard/.codex-plugin/plugin.json",
-      "sha256": "b99de45a4caa7ba17d87aef3e7b36058e4d4538be453b7fd4bddf0db774943d8"
+      "sha256": "0b4f53f86063b5941efab30813544f4168bc10a7b7aaf05dbb6d8974e09ef963"
     },
     {
       "path": "plugins/codex-model-guard/.mcp.json",
-      "sha256": "13808a766dfc7ada1db4ad79ec94be9c998736fc1a464dd76435cb2d2f23e227"
+      "sha256": "0e835c5d44535131c7103e534b11caeb9a970f63072c34bca2bad1bcfa73a03e"
     },
     {
       "path": "plugins/codex-model-guard/LICENSE",
@@ -30,7 +30,7 @@
     },
     {
       "path": "plugins/codex-model-guard/runtime/codex-model-guard/scripts/guard.py",
-      "sha256": "e3ec70e3438ac2c0adae01c3e8f57cdfdc7cee24f161b6f454c27366884afde2"
+      "sha256": "8bdd7ec6781e74138179c598dab10f0a60bec0bd5b46a1fca08c81bdcc8eda0b"
     },
     {
       "path": "plugins/codex-model-guard/runtime/codex-model-guard/scripts/panel.html",
@@ -86,11 +86,11 @@
     },
     {
       "path": "plugins/codex-model-guard/runtime/codex-nerfed-win/modeltrace_core.py",
-      "sha256": "da52e86398240022019703e627f8549ec67e27694e0cb743ed603e6171e02489"
+      "sha256": "35fd376dc568faf2e7f9e8c9966cb5cab83f1bf1e8737b2d87a74df4d45ef0fd"
     },
     {
       "path": "plugins/codex-model-guard/runtime/codex-nerfed-win/nerfed_win.py",
-      "sha256": "90baf30a93ce380a225c8c0b13c121d4c24b8e95023ca8332ee9528f9562c2a4"
+      "sha256": "ad98186e3b7566f3b9c320ce25e7020b6c98a9867a14308f7db638fec038a548"
     },
     {
       "path": "plugins/codex-model-guard/scripts/bridge.py",
@@ -122,7 +122,7 @@
     },
     {
       "path": "plugins/codex-model-guard/skills/guard-console/SKILL.md",
-      "sha256": "6847736e30978773a5154bcd1d8ecf77778e881e667027c2f5eda2c9f88a53e5"
+      "sha256": "2ad26e61e85294e24f565165969362e23d66937c9fb0868980a7d940a0f26a1a"
     },
     {
       "path": "plugins/codex-model-guard/skills/guard-console/agents/openai.yaml",

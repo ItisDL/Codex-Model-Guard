@@ -1,4 +1,4 @@
-"""Windows Codex model guard. Timer and hooks share small per-thread records."""
+"""Cross-platform Codex model guard. Timer and hooks share small per-thread records."""
 from __future__ import annotations
 
 import argparse
@@ -11,6 +11,7 @@ import math
 import os
 from pathlib import Path
 import re
+import shlex
 import sqlite3
 import subprocess
 import sys
@@ -205,25 +206,42 @@ def inflight(job):
 
 @contextlib.contextmanager
 def control_lock():
-    # msvcrt locks across processes as well as independent threads.
-    import msvcrt
+    # Use the platform-native advisory lock. Windows needs msvcrt; macOS/Linux use flock.
     ROOT.mkdir(parents=True, exist_ok=True)
     with (ROOT / "control.lock").open("a+b") as f:
         stop = time.monotonic() + 6
+        if os.name == "nt":
+            import msvcrt
+            while True:
+                try:
+                    f.seek(0)
+                    msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+                    break
+                except OSError:
+                    if time.monotonic() > stop:
+                        raise TimeoutError("control busy")
+                    time.sleep(.04)
+            try:
+                yield
+            finally:
+                f.seek(0)
+                msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
+            return
+        import fcntl
         while True:
             try:
-                f.seek(0)
-                msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+                fcntl.flock(f.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
                 break
-            except OSError:
+            except OSError as exc:
+                if exc.errno not in (11, 13, 35):
+                    raise
                 if time.monotonic() > stop:
                     raise TimeoutError("control busy")
                 time.sleep(.04)
         try:
             yield
         finally:
-            f.seek(0)
-            msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
+            fcntl.flock(f.fileno(), fcntl.LOCK_UN)
 
 
 def audit(kind, job=None, detail=""):
@@ -609,8 +627,17 @@ def same(job):
     return identity(discover(job["id"]).get(job["id"], {})) == identity(job)
 
 
+def python_executable():
+    """Return the interpreter used by this runtime on Windows and macOS."""
+    if os.name == "nt":
+        candidate = Path(sys.executable).with_name("python.exe")
+        if candidate.is_file():
+            return str(candidate)
+    return sys.executable
+
+
 def run_child(args, timeout):
-    return subprocess.run([str(Path(sys.executable).with_name("python.exe")),
+    return subprocess.run([python_executable(),
                            "-I", "-B", "-X", "utf8", *map(str, args)],
                           stdin=subprocess.DEVNULL, capture_output=True, timeout=timeout,
                           cwd=str(HERE.parent), encoding="utf-8", errors="replace",
@@ -748,20 +775,34 @@ def enabled(generation):
 
 @contextlib.contextmanager
 def lock():
-    import msvcrt
     ROOT.mkdir(parents=True, exist_ok=True)
     with (ROOT / "tick.lock").open("a+b") as f:
-        f.seek(0)
+        if os.name == "nt":
+            import msvcrt
+            f.seek(0)
+            try:
+                msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+            except OSError:
+                yield False
+                return
+            try:
+                yield True
+            finally:
+                f.seek(0)
+                msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
+            return
+        import fcntl
         try:
-            msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
-        except OSError:
+            fcntl.flock(f.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as exc:
+            if exc.errno not in (11, 13, 35):
+                raise
             yield False
             return
         try:
             yield True
         finally:
-            f.seek(0)
-            msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
+            fcntl.flock(f.fileno(), fcntl.LOCK_UN)
 
 
 def tick():
@@ -881,10 +922,15 @@ def gate(event):
 
 
 def command():
-    exe = str(Path(sys.executable).with_name("python.exe"))
-    if not re.fullmatch(r"[a-zA-Z]:[\\\w.\-]+", exe) or any(t in str(HERE) for t in '"$\x60%!\n\r'):
+    exe = python_executable()
+    values = [exe, "-I", "-B", "-X", "utf8", str(HERE), "hook"]
+    if os.name == "nt":
+        if not re.fullmatch(r"[a-zA-Z]:[\\\w.\-]+", exe) or any(t in str(HERE) for t in '"$\x60%!\n\r'):
+            raise RuntimeError("Unsupported shell characters in Python or script path")
+        return subprocess.list2cmdline(values)
+    if any(t in value for value in values for t in ("\n", "\r")):
         raise RuntimeError("Unsupported shell characters in Python or script path")
-    return f'{exe} -I -B -X utf8 "{HERE}" hook'
+    return shlex.join(values)
 
 
 def definition():

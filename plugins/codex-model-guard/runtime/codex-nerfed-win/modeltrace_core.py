@@ -1,4 +1,4 @@
-"""Windows adapter for the matching MIT-licensed ModelTrace v6 artifacts."""
+"""Cross-platform adapter for the matching MIT-licensed ModelTrace v6 artifacts."""
 from __future__ import annotations
 
 import hashlib
@@ -15,12 +15,17 @@ ENGINE_SHA = "9157015eff889a6dbd8c3a926947610a007609918cc34bbd3d6aa2dc5baa59bf"
 
 
 def node_path():
-    # Task Scheduler doesn't inherit the desktop app's per-process Node path.
-    bundled = Path.home()/".cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin/node.exe"
-    candidate = str(bundled) if bundled.is_file() else shutil.which("node.exe")
-    if not candidate:
-        raise ValueError("NODE_UNAVAILABLE")
-    return candidate
+    # launchd and Codex MCP processes may not inherit the interactive shell PATH.
+    candidates = [
+        os.environ.get("CODEX_MODEL_GUARD_NODE"),
+        str(Path.home()/".cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin/node"),
+        shutil.which("node"),
+        shutil.which("node.exe"),
+    ]
+    for candidate in candidates:
+        if candidate and Path(candidate).is_file():
+            return str(Path(candidate).resolve())
+    raise ValueError("NODE_UNAVAILABLE")
 
 
 def load_bank(path):
@@ -40,7 +45,8 @@ def load_bank(path):
 def analyze_global_outputs(outputs, bank):
     if not outputs or not any(item.get("text") for item in outputs):
         raise ValueError("NO_SAMPLE")
-    env = {k:v for k,v in os.environ.items() if k.upper() in ("SYSTEMROOT","WINDIR","TEMP","TMP","USERPROFILE")}
+    env = {k:v for k,v in os.environ.items() if k.upper() in (
+        "SYSTEMROOT", "WINDIR", "TEMP", "TMP", "TMPDIR", "USERPROFILE", "HOME", "PATH", "LANG", "LC_ALL")}
     try:
         proc = subprocess.run([node_path(), str(BASE/"score.mjs")], cwd=BASE, env=env, timeout=30,
                               input=json.dumps(outputs, ensure_ascii=True), capture_output=True,

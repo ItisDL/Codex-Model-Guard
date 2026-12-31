@@ -1,6 +1,6 @@
 ---
 name: guard-console
-description: Windows 上的模型守护插件。用户想打开模型守护看板，查询 Sol / Astra 指纹、异常、暂停与恢复记录，筛选对话，调整扫描间隔或控制守护任务时使用。查看状态和日志不产生模型探测。
+description: macOS / Windows 上的模型守护插件。用户想打开模型守护看板，查询 Sol / Astra 指纹、异常、暂停与恢复记录，筛选对话，调整扫描间隔或控制守护任务时使用。查看状态和日志不产生模型探测。
 ---
 
 # 模型守护
@@ -20,4 +20,4 @@ description: Windows 上的模型守护插件。用户想打开模型守护看�
 
 ## 本机服务
 
-插件根目录为本文件的上两级目录，以下示例均相对该目录。使用 PowerShell 调用 `& ./scripts/service.ps1 Status` 检查任务与受信任的钩子。看板离线且用户要打开时，已有服务可用 Panel 启动看板，随后重试。Start 和 Stop 分别启用和停用已安装的后台扫描。新机首次安装需用户明确要求开启持续检测后才使用 Install。成本按每次、每个对话累计。提醒用户在 Codex 中仅审核本机的 PreModelRequest 和 PreToolUse 两项，禁止代为信任。不要从插件缓存直接注册计划任务。卸载入口和移除后台是独立操作。
+插件根目录为本文件的上两级目录，以下示例均相对该目录。Windows 使用 PowerShell 调用 `& ./scripts/service.ps1 Status`；macOS 使用仓库根目录的 `./Service-mac.sh Status` 检查 launchd 任务与受信任的钩子。看板离线且用户要打开时，已有服务可用 Panel 启动看板，随后重试。Start 和 Stop 分别启用和停用已安装的后台扫描。macOS 上不要从插件缓存直接注册 launchd；使用仓库根目录的 `Install-mac.sh`。新机首次安装需用户明确要求开启持续检测后才使用 Install。成本按每次、每个对话累计。提醒用户在 Codex 中仅审核本机的 PreModelRequest 和 PreToolUse 两项，禁止代为信任。不要从插件缓存直接注册计划任务。卸载入口和移除后台是独立操作。

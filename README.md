@@ -1,6 +1,6 @@
 # Codex Model Guard · 模型守护
 
-**Windows 上的 Codex 本地插件**　·　[下载 v1.2.0](https://github.com/ostwa1d/Codex-Model-Guard/releases/tag/v1.2.0)　·　[安装](#安装)　·　[题库与致谢](#题库与致谢)　·　[MIT](LICENSE)
+**macOS / Windows 上的 Codex 本地插件**　·　[下载 v1.2.0](https://github.com/ostwa1d/Codex-Model-Guard/releases/tag/v1.2.0)　·　[安装](#安装)　·　[题库与致谢](#题库与致谢)　·　[MIT](LICENSE)
 
 用一张实时看板跟踪活跃对话的模型指纹。查看最像的模型、Sol 和 Astra 的家族概率，按对话查日志，选择仅记录异常或在下一个同步钩子暂停。深浅色跟随系统，适合常驻 Codex 侧栏。
 
@@ -69,9 +69,31 @@
 
 采样仍为每次三个临时分支，从四种中英文题面中不重复抽取三个，每次选 292 至 332 个 1 至 355 之间的整数。保留相同的任务分布，不混入未校准的推理题。对 Sol、Astra 两个家族分别汇总不同版本的全局概率。库外概率不会重新分摊到已知模型。只要有有效分数，两家族都低于 50% 就按异常处理，库外概率较高也可能触发自动暂停。无有效分数时保持原对话状态，活跃对话会重试。已停止的对话只允许手动重试。历史记录保留当时的分数和操作。
 
+## macOS 版本
+
+本仓库现在包含 macOS 运行层：使用 `launchd` 代替 Windows 任务计划程序，使用系统的 `python3`、`node` 和 `fcntl` 文件锁；插件查询、实时看板、定时扫描和 Codex hooks 的路径保持不变。
+
+在 macOS 上，从仓库根目录执行：
+
+```sh
+./Install-mac.sh
+./Service-mac.sh Status
+```
+
+首次启用会把运行文件部署到 `~/.codex/model-guard/runtime`，注册两个当前用户的 `~/Library/LaunchAgents` 任务，并合并 `PreModelRequest` 与 `PreToolUse` 钩子。请在 Codex 中检查并信任这两个钩子；安装程序不会代替你授予信任。停止、启动、更新或移除：
+
+```sh
+./Service-mac.sh Stop
+./Service-mac.sh Start
+./Service-mac.sh Update
+./Service-mac.sh Remove
+```
+
+探测仍会通过 Codex 的临时分支消耗额度；只查看状态和日志不会触发探测。
+
 ## 安装
 
-要求本机有已登录的 Codex、支持 `codex plugin` 命令的 CLI、Python 3.10 或更新版本（含 python.exe 与 pythonw.exe）、Windows 任务计划程序和 Node.js 20 或更高版本。优先使用 Codex 自带 Node.js，找不到时从 PATH 中查找 node.exe。已验证版本为 Codex CLI 0.177.4 和 Python 3.13。无需额外 Python 包。定时服务使用当前 Windows 用户默认的 `%USERPROFILE%\.codex`。
+Windows 原版要求本机有已登录的 Codex、支持 `codex plugin` 命令的 CLI、Python 3.10 或更新版本（含 python.exe 与 pythonw.exe）、Windows 任务计划程序和 Node.js 20 或更高版本。macOS 版本需要已登录的 Codex CLI、Python 3.10+、Node.js 20+ 和可用的 launchd。优先使用 Codex 自带 Node.js，找不到时从 PATH 中查找 node.exe。已验证版本为 Codex CLI 0.177.4 和 Python 3.13。无需额外 Python 包。定时服务使用当前 Windows 用户默认的 `%USERPROFILE%\.codex`。
 
 解压整个发行包，用 PowerShell 进入包含本说明的文件夹。先运行
 

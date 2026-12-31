@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""nerfed-win — is-gpt-nerfed 的 Windows CLI 移植：检测 Codex 是否被静默降智。
+"""nerfed-win — is-gpt-nerfed 的 Codex CLI 检测器：检测 Codex 是否被静默降智。
 
 两条检测路径，与上游 kiyoakii/is-gpt-nerfed 语义一致：
 
@@ -23,7 +23,7 @@
 上游致谢（均为 MIT）：
   kiyoakii/is-gpt-nerfed — 检测框架、判定门、passive scanner 设计
   xqy2006/ModelTrace — 指纹库 bank/unified_bank.json、打分核心 bank/fingerprint-core.mjs
-Windows 移植来自 tanis90/codex-nerfed-win。本版使用 Python 3.10+ 和 Node.js 20+。
+实现参考 tanis90/codex-nerfed-win。本版使用 Python 3.10+ 和 Node.js 20+，支持 macOS 与 Windows。
 """
 from __future__ import annotations
 
@@ -465,14 +465,15 @@ def find_codex_bin() -> str | None:
     p = os.environ.get("NERFED_WIN_CODEX_BIN")
     if p and os.path.exists(p):
         return p
-    # 桌面版自带的 codex 比 npm PATH 上的新、协议与上游测试版本（0.154）更接近，优先使用
+    # Prefer an explicit override, then the desktop bundle on Windows, then PATH on all platforms.
     desktop = []
-    pattern = os.path.join(os.path.expanduser("~"), "AppData", "Local", "OpenAI", "Codex", "bin", "*", "codex.exe")
-    for path in glob.glob(pattern):
-        with contextlib.suppress(OSError):
-            desktop.append((os.path.getmtime(path), path))
-    if desktop:
-        return max(desktop)[1]
+    if os.name == "nt":
+        pattern = os.path.join(os.path.expanduser("~"), "AppData", "Local", "OpenAI", "Codex", "bin", "*", "codex.exe")
+        for path in glob.glob(pattern):
+            with contextlib.suppress(OSError):
+                desktop.append((os.path.getmtime(path), path))
+        if desktop:
+            return max(desktop)[1]
     return shutil.which("codex")
 
 
