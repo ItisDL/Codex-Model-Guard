@@ -6,11 +6,11 @@
     },
     {
       "path": "plugins/codex-model-guard/.codex-plugin/plugin.json",
-      "sha256": "b99de45a4caa7ba17d87aef3e7b36058e4d4538be453b7fd4bddf0db774943d8"
+      "sha256": "f68da968e92c2b7586654514645d99549a1e85dc9b8d0ebd87ff2a5aec3b2300"
     },
     {
       "path": "plugins/codex-model-guard/.mcp.json",
-      "sha256": "13808a766dfc7ada1db4ad79ec94be9c998736fc1a464dd76435cb2d2f23e227"
+      "sha256": "9cedd658ca69c3468642a1763957889721ef5854f8b134d166813ca20bc6a90e"
     },
     {
       "path": "plugins/codex-model-guard/LICENSE",
@@ -26,15 +26,15 @@
     },
     {
       "path": "plugins/codex-model-guard/runtime/codex-model-guard/scripts/dashboard_server.py",
-      "sha256": "9acc1c5d847ede0162711503b397d88746b9d5c7d33044a3ded6031d8889bab1"
+      "sha256": "fdf808c863bbc7107e00bea21a328cba6c32312c850834342be7759e67e320ca"
     },
     {
       "path": "plugins/codex-model-guard/runtime/codex-model-guard/scripts/guard.py",
-      "sha256": "e3ec70e3438ac2c0adae01c3e8f57cdfdc7cee24f161b6f454c27366884afde2"
+      "sha256": "f473c2073c8991d590bf125608ee3ac05f22e4a38a5a5266e091347fab340fdf"
     },
     {
       "path": "plugins/codex-model-guard/runtime/codex-model-guard/scripts/panel.html",
-      "sha256": "1b5c6d8a5991f54e50b0a6b576b41a3cc3aa6e215b59fb7f957c0a8bebd8682d"
+      "sha256": "3309ac8c563d5630ba660379a191ee1e4f8ca8f6c2bd62c41c3b2be735189cfd"
     },
     {
       "path": "plugins/codex-model-guard/runtime/codex-model-guard/scripts/schedule.ps1",
@@ -86,19 +86,19 @@
     },
     {
       "path": "plugins/codex-model-guard/runtime/codex-nerfed-win/modeltrace_core.py",
-      "sha256": "da52e86398240022019703e627f8549ec67e27694e0cb743ed603e6171e02489"
+      "sha256": "b97c9c3893c0933a89b1d970c93368b2ffa4b4f8e0373c07463ad25c4679313a"
     },
     {
       "path": "plugins/codex-model-guard/runtime/codex-nerfed-win/nerfed_win.py",
-      "sha256": "90baf30a93ce380a225c8c0b13c121d4c24b8e95023ca8332ee9528f9562c2a4"
+      "sha256": "4e0ca94e0fae18efa3834c3141a41eeba9513267ee8540f35ce9c0eed5e31a9b"
     },
     {
       "path": "plugins/codex-model-guard/scripts/bridge.py",
-      "sha256": "d257573c81f49c82d6e6615203d1c4233f2928feafcd7eea2c7de47600506956"
+      "sha256": "9bf680999a43b89ffb6dcecec70529e0da589286108e8d301fbfd19c08434b2e"
     },
     {
       "path": "plugins/codex-model-guard/scripts/deploy.ps1",
-      "sha256": "2da7726f84f532975352ebc6c7da499f6dca1ee3574386c8ed6abeb7239dfc25"
+      "sha256": "043e550be9606b9d6253a05101cacf52ac83191a6e6406b087937f02046d4506"
     },
     {
       "path": "plugins/codex-model-guard/scripts/release-1.0.0.json",
@@ -117,8 +117,16 @@
       "sha256": "2d84b98df0c15ea529e3baac09ef80145ca35d8f371fcfb745618bd0b2aafff0"
     },
     {
+      "path": "plugins/codex-model-guard/scripts/release-1.2.0.json",
+      "sha256": "8d0ea20e51cdb7a5819672390368fb4e1dc84f53871bd6d17fee464765cf8e8d"
+    },
+    {
+      "path": "plugins/codex-model-guard/scripts/release-1.2.1.json",
+      "sha256": "7ae5e27a34772fecb53700dc4df0b26d6bfda4a777b848afb4631d5a281dde33"
+    },
+    {
       "path": "plugins/codex-model-guard/scripts/service.ps1",
-      "sha256": "3052e68b24a80e1d1ce2db722a3a34e8d96e089acc0f4c2ab1125edfbfe76db9"
+      "sha256": "a4167c3a4dc13bc35316fbb8bf2b958a285055285dc76e92c97b47839efc9577"
     },
     {
       "path": "plugins/codex-model-guard/skills/guard-console/SKILL.md",

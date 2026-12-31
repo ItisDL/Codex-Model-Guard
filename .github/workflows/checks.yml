@@ -1,24 +1,66 @@
-name: Windows offline checks
+name: Windows and Apple Silicon
 on:
   push:
-    branches: [main]
+    branches: [main, 'codex/dual-platform-*']
   pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  offline:
-    runs-on: windows-latest
-    timeout-minutes: 10
+  guard:
+    name: ${{ matrix.os }} · ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: windows-latest, arch: x64}
+          - {os: macos-15, arch: arm64}
+          - {os: macos-26, arch: arm64}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env:
+      PYTHONUTF8: '1'
+      GIT_TERMINAL_PROMPT: '0'
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
-      - name: Run offline tests with the runner's Python and Node.js
+      - uses: actions/setup-python@83679a892e2d95755f2dac6acb0bfd1e9ac5d548 # v6.1.0
+        with:
+          python-version: '3.13'
+          architecture: ${{ matrix.arch }}
+      - uses: actions/setup-node@395ad3262231945c25e8478fd5baf05154b1d79f # v6.1.0
+        with:
+          node-version: '22'
+          architecture: ${{ matrix.arch }}
+      - name: Check native environment
+        run: |
+          python -c "import platform; print(platform.platform(),platform.machine()); assert platform.machine().lower() in (['arm64'] if platform.system()=='Darwin' else ['amd64','x86_64'])"
+          node -e "console.log(process.arch);if(process.arch!=='${{ matrix.arch }}')process.exit(1)"
+          npm install -g @openai/codex@0.180.0 --ignore-scripts --no-fund --no-audit
+          codex --version
+      - name: Cross-process pause, recovery, timeout and concurrent controls
+        run: python -I -B -X utf8 tests/test_hold.py -v
+      - name: Real Codex CLI hooks with loopback model
+        if: ${{ !cancelled() }}
+        run: python -I -B -X utf8 tests/test_codex.py
+      - name: 20 offline regression rounds
+        if: ${{ !cancelled() }}
+        run: python -I -B -X utf8 tests/review.py
+      - name: Windows plugin and staged service
+        if: ${{ !cancelled() && runner.os == 'Windows' }}
         shell: pwsh
         run: |
-          python --version
-          node --version
-          python -I -B -X utf8 tests/review.py
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $env:CODEX_HOME = Join-Path $env:RUNNER_TEMP 'model-guard-ci'
+          New-Item $env:CODEX_HOME -Type Directory -Force | Out-Null
+          ./Install.ps1
           ./Service.ps1 Stage
+          ./Uninstall.ps1
+      - name: Mac plugin, MCP, launchd, stop, restart, update and remove
+        if: ${{ !cancelled() && runner.os == 'macOS' }}
+        run: python -I -B -X utf8 tests/test_mac.py
+      - name: Dashboard light and dark layout
+        if: ${{ !cancelled() }}
+        run: |
+          python -m pip install playwright==1.56.0
+          python -B -X utf8 tests/test_layout.py

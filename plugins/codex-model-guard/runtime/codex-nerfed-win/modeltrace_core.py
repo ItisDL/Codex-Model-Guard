@@ -1,4 +1,4 @@
-"""Windows adapter for the matching MIT-licensed ModelTrace v6 artifacts."""
+"""Cross-platform adapter for the matching MIT-licensed ModelTrace v6 artifacts."""
 from __future__ import annotations
 
 import hashlib
@@ -15,9 +15,9 @@ ENGINE_SHA = "9157015eff889a6dbd8c3a926947610a007609918cc34bbd3d6aa2dc5baa59bf"
 
 
 def node_path():
-    # Task Scheduler doesn't inherit the desktop app's per-process Node path.
-    bundled = Path.home()/".cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin/node.exe"
-    candidate = str(bundled) if bundled.is_file() else shutil.which("node.exe")
+    binary = "node.exe" if os.name == "nt" else "node"
+    bundled = Path.home()/".cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin"/binary
+    candidate = os.environ.get("MODEL_GUARD_NODE") or (str(bundled) if bundled.is_file() else shutil.which(binary))
     if not candidate:
         raise ValueError("NODE_UNAVAILABLE")
     return candidate

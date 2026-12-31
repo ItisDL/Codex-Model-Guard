@@ -1,4 +1,4 @@
-"""Windows Codex model guard. Timer and hooks share small per-thread records."""
+"""Windows and macOS Codex model guard. Timer and hooks share small per-thread records."""
 from __future__ import annotations
 
 import argparse
@@ -172,7 +172,7 @@ def current(job, gen, raw=None):
 
 def has_heartbeat(job):
     beat = read(waiting(job["id"]), {})
-    return (beat.get("generation") == generation_id() and not beat.get("timed_out") and beat.get("turn") == job["turn"] and 0 <= time.time() - beat.get("time", 0) <= 90
+    return (bool(beat.get("generation")) and beat.get("generation") == generation_id() and not beat.get("timed_out") and beat.get("turn") == job["turn"] and 0 <= time.time() - beat.get("time", 0) <= 90
             and beat.get("time", 0) >= read(statefile(job["id"]), {}).get("hold_since", 0))
 
 
@@ -203,17 +203,25 @@ def inflight(job):
     return ROOT / "inflight" / (job["id"] + ".json")
 
 
+def _file_lock(stream, release=False):
+    """Lock a separate file description in both threads and other processes."""
+    if os.name == "nt":
+        import msvcrt
+        stream.seek(0)
+        msvcrt.locking(stream.fileno(), msvcrt.LK_UNLCK if release else msvcrt.LK_NBLCK, 1)
+    else:
+        import fcntl
+        fcntl.flock(stream, fcntl.LOCK_UN if release else (fcntl.LOCK_EX | fcntl.LOCK_NB))
+
+
 @contextlib.contextmanager
 def control_lock():
-    # msvcrt locks across processes as well as independent threads.
-    import msvcrt
     ROOT.mkdir(parents=True, exist_ok=True)
     with (ROOT / "control.lock").open("a+b") as f:
         stop = time.monotonic() + 6
         while True:
             try:
-                f.seek(0)
-                msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+                _file_lock(f)
                 break
             except OSError:
                 if time.monotonic() > stop:
@@ -222,8 +230,7 @@ def control_lock():
         try:
             yield
         finally:
-            f.seek(0)
-            msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
+            _file_lock(f, release=True)
 
 
 def audit(kind, job=None, detail=""):
@@ -609,8 +616,12 @@ def same(job):
     return identity(discover(job["id"]).get(job["id"], {})) == identity(job)
 
 
+def python_command():
+    return str(Path(sys.executable).with_name("python.exe")) if os.name == "nt" else sys.executable
+
+
 def run_child(args, timeout):
-    return subprocess.run([str(Path(sys.executable).with_name("python.exe")),
+    return subprocess.run([python_command(),
                            "-I", "-B", "-X", "utf8", *map(str, args)],
                           stdin=subprocess.DEVNULL, capture_output=True, timeout=timeout,
                           cwd=str(HERE.parent), encoding="utf-8", errors="replace",
@@ -748,20 +759,17 @@ def enabled(generation):
 
 @contextlib.contextmanager
 def lock():
-    import msvcrt
     ROOT.mkdir(parents=True, exist_ok=True)
     with (ROOT / "tick.lock").open("a+b") as f:
-        f.seek(0)
         try:
-            msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+            _file_lock(f)
         except OSError:
             yield False
             return
         try:
             yield True
         finally:
-            f.seek(0)
-            msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
+            _file_lock(f, release=True)
 
 
 def tick():
@@ -808,9 +816,13 @@ def tick():
 
 
 def matching_hold(event, state, generation):
-    return (generation and state.get("generation") == generation and state.get("held")
-            and state.get("turn") == event.get("turn_id") and state.get("model") == event.get("model")
-            and state.get("id") == event.get("session_id"))
+    # PreToolUse can omit model. Never relax the exact conversation, turn or generation match.
+    model = event.get("model")
+    if model is None and event.get("hook_event_name") == "PreToolUse":
+        model = state.get("model")
+    return bool(generation and state.get("generation") == generation and state.get("held")
+                and state.get("turn") == event.get("turn_id") and family(model)
+                and state.get("model") == model and state.get("id") == event.get("session_id"))
 
 
 def deny(event, state=None):
@@ -841,7 +853,8 @@ def confirm_wait(tid, event, gen):
         since = state.get("hold_since", 0)
         first = (previous.get("turn") != state["turn"] or previous.get("time", 0) < since
                  or previous.get("generation") != gen or previous.get("timed_out"))
-        save(waiting(tid), {"turn":state["turn"], "time":time.time(), "generation":gen})
+        save(waiting(tid), {"turn":state["turn"], "time":time.time(), "generation":gen,
+                            "hook":event.get("hook_event_name")})
         if first:
             with contextlib.suppress(OSError):
                 audit("PAUSED", state, "手动暂停已生效" if state.get("manual") else "自动暂停已生效")
@@ -851,7 +864,7 @@ def confirm_wait(tid, event, gen):
 def gate(event):
     tid = event.get("session_id")
     name = event.get("hook_event_name")
-    if (os.environ.get("NERFED_PROBE_PROCESS") or name not in EVENTS or not family(event.get("model"))
+    if (os.environ.get("NERFED_PROBE_PROCESS") or name not in EVENTS
             or not valid_id(tid) or not valid_id(event.get("turn_id"))
             or event.get("thread_id", tid) != tid or event.get("agent_id")):
         return {}
@@ -881,7 +894,10 @@ def gate(event):
 
 
 def command():
-    exe = str(Path(sys.executable).with_name("python.exe"))
+    exe = python_command()
+    if os.name != "nt":
+        import shlex
+        return shlex.join([exe, "-I", "-B", "-X", "utf8", str(HERE), "hook"])
     if not re.fullmatch(r"[a-zA-Z]:[\\\w.\-]+", exe) or any(t in str(HERE) for t in '"$\x60%!\n\r'):
         raise RuntimeError("Unsupported shell characters in Python or script path")
     return f'{exe} -I -B -X utf8 "{HERE}" hook'
@@ -969,6 +985,8 @@ def main():
                                          "remove", "enable", "disable", "_sample"])
     parser.add_argument("job", nargs="?")
     args = parser.parse_args()
+    if os.name != "nt":
+        os.umask(0o077)
     if args.op == "hook":
         event = json.load(sys.stdin)
         out = gate(event)
@@ -993,11 +1011,13 @@ def main():
             raise ValueError("invalid job")
         emit(sample(job))
     elif args.op == "enable":
-        if not read(ROOT / "enabled.json", {}).get("generation"):
-            save(ROOT / "enabled.json", {"generation": uuid.uuid4().hex, "since": stamp()})
+        with control_lock():
+            if not generation_id():
+                save(ROOT / "enabled.json", {"generation": uuid.uuid4().hex, "since": stamp()})
         emit("enabled")
     elif args.op in ("disable", "remove"):
-        (ROOT / "enabled.json").unlink(missing_ok=True)
+        with control_lock():
+            (ROOT / "enabled.json").unlink(missing_ok=True)
         emit(configure(remove=True) if args.op == "remove" else "disabled")
     elif args.op == "prepare":
         emit(configure())

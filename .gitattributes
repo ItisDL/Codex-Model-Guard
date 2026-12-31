@@ -2,5 +2,6 @@
 * text=auto eol=lf
 /.agents/** -text
 /plugins/** -text
+*.sh text eol=lf
 *.png binary
 *.zip binary

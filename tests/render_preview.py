@@ -1,5 +1,6 @@
 """Render the documentation from the real panel using only synthetic rows."""
 from datetime import datetime
+import sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -26,9 +27,10 @@ def serve(route):
     return route.abort()
 
 with sync_playwright() as pw:
-    browser=pw.chromium.launch(channel="msedge",headless=True,args=["--disable-background-networking"])
+    browser=pw.chromium.launch(channel="msedge" if sys.platform=="win32" else "chrome",headless=True,args=["--disable-background-networking"])
     for theme in ("light","dark"):
         page=browser.new_page(color_scheme=theme,timezone_id="Asia/Shanghai",viewport={"width":1100,"height":1600},device_scale_factor=1.25)
+        page.clock.set_fixed_time(datetime.fromtimestamp(now).astimezone())
         page.route("**/*",serve)
         page.goto("http://panel.test/")
         page.wait_for_selector(".measure .closest")

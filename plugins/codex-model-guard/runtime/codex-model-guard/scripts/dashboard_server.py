@@ -241,7 +241,7 @@ def snapshot():
     inactive.sort(key=lambda r:r["detected_at"],reverse=True)
     active.sort(key=lambda r:(not r["held"],r["name"]))
     heartbeat=g.read(g.ROOT/"heartbeat.json",None) or g.read(g.ROOT/"last.json",{})
-    return {"updated":now,"panel_version":"1.2.0","generation":gen,"active":active,"recent":inactive,"events":events,
+    return {"updated":now,"panel_version":"1.3.0","generation":gen,"active":active,"recent":inactive,"events":events,
             "settings":{k:cfg[k] for k in ("normal","paused","auto","version")},"choices":g.CHOICES,
             "last":heartbeat.get("finished"), "health":heartbeat.get("status")}
 
@@ -354,6 +354,9 @@ def open_local(address, timeout=70.0, delay=.5):
 
 
 if __name__=="__main__":
+    if sys.platform == "darwin":
+        import os
+        os.umask(0o077)
     if sys.argv[1:] != ["serve"]:
         raise SystemExit("usage: dashboard_server.py serve")
     with open_local((LOCATION.hostname, LOCATION.port)) as server:

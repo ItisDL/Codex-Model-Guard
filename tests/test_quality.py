@@ -1,4 +1,4 @@
-"""Model Guard 1.2.0 offline acceptance and regression checks. No Codex turns."""
+"""Model Guard 1.3.0 offline acceptance and regression checks. No Codex turns."""
 import ast
 import hashlib
 import json
@@ -263,7 +263,7 @@ class Quality(unittest.TestCase):
         code=(P/"scripts/bridge.py").read_text(encoding="utf-8")
         for phrase in ("跟随已关","暂停复测","待重采样","固定 ·","重新测量"):
             self.assertNotIn(phrase,ui+code)
-        for word in ("暂停后复查","自动滚动","已请求暂停","仅记录","撤回","等待重试"):
+        for word in ("暂停后复查","页面可见时每秒同步一次","自动滚动","已请求暂停","仅记录","撤回","等待重试"):
             self.assertIn(word,ui)
 
     def test_checksums(self):

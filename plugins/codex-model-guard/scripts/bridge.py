@@ -1,4 +1,4 @@
-"""Read-only stdio MCP adapter for the Windows guard. No sampling or polling loop."""
+"""Read-only stdio MCP adapter for the local guard. No sampling or polling loop."""
 from __future__ import annotations
 
 import argparse
@@ -160,7 +160,7 @@ def handle(msg):
             version = params.get("protocolVersion")
             payload = {"protocolVersion": version if version in PROTOCOLS else PROTOCOLS[0],
                        "capabilities": {"tools": {"listChanged": False}},
-                       "serverInfo": {"name": "model-guard", "version": "1.2.0"}}
+                       "serverInfo": {"name": "model-guard", "version": "1.3.0"}}
         elif method == "ping":
             payload = {}
         elif method == "tools/list":

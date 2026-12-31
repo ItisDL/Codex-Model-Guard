@@ -3,6 +3,7 @@ import argparse
 import json
 from pathlib import Path
 import time
+import sys
 import os
 from playwright.sync_api import sync_playwright
 
@@ -29,7 +30,7 @@ def sample():
     job=dict(id="a",name="分析月度销售趋势",model="gpt-6.3-astra",turn="t",provider="x",checked="2026-12-31T14:50:00+08:00",
         policy="default",auto=True,phase="running",verdict="match",held=False,sol=0.00001,astra=.9821,unknown=.011,scanning=False,
         due=now+1200,top="gpt-6.3-astra",p=.9821,bank="2026-12-23")
-    return dict(panel_version="1.2.0",updated=now,last=time.strftime("%Y-%m-%dT%H:%M:%S%z",time.localtime(now-10)),health="OK",generation="abc",
+    return dict(panel_version="1.3.0",updated=now,last=time.strftime("%Y-%m-%dT%H:%M:%S%z",time.localtime(now-10)),health="OK",generation="abc",
         settings=dict(normal=30,paused=10,auto=True,version=0),choices=[5,10,15,20,30,45,60,90,120],active=[job],recent=[],
         events=[dict(job,timestamp=int((now-i*11)*1000),kind="PASS",id=str(i%4),name=["年度总结","研发进度","用户体验","报表核对"][i%4]) for i in range(35)])
 
@@ -113,7 +114,7 @@ $('search').value='没有结果的筛选';drawLog(true);capture();$('search').va
 data.active=[base];data.recent=[];data.events=savedEvents;drawRows();countdown();drawLog(true);saveDisplay();capture();return states;
 }"""
 with sync_playwright() as pw:
-    browser=pw.chromium.launch(channel="msedge",headless=True,args=["--no-first-run","--disable-background-networking"])
+    browser=pw.chromium.launch(channel="msedge" if sys.platform=="win32" else "chrome",headless=True,args=["--no-first-run","--disable-background-networking"])
     for theme in (["dark","light"] if args.mode=="both" else [args.mode]):
         page=browser.new_page(color_scheme=theme,viewport={"width":1000,"height":1080})
         page.route("**/*",route_request)
@@ -122,7 +123,12 @@ with sync_playwright() as pw:
         outcome=["ok"]
         page.goto("http://panel.test/")
         page.wait_for_selector("#rows .run",timeout=5000)
+        # Status may return an identical cached snapshot. Each successful poll still has its own time.
+        previous=page.inner_text("#synced")
+        page.wait_for_function("previous=>document.getElementById('synced').textContent!==previous",arg=previous,timeout=2300)
         page.evaluate("()=>{for(let i=1;i<30;i++)clearInterval(i)}")
+        verify(page.evaluate("""()=>{const stamp=$('synced').textContent;connect(false);
+            const frozen=$('synced').textContent===stamp;connect(true);return frozen}"""),"last sync changed while offline")
         verify("GPT-6.3 Astra" in page.inner_text('.measure .closestModels'),"top model missing")
         for width in widths:
             page.set_viewport_size({"width":width,"height":1080 if width in (320,375,390,781,1050) else (740 if width%2 else 1230)})

@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="model-guard-ui" content="1.2.0">
+<meta name="model-guard-ui" content="1.3.0">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>模型守护 · 对话日志</title>
 <link rel="icon" href="data:,">
@@ -459,7 +459,7 @@ main{--active-h:clamp(236px,23dvh,370px)}
 <main>
 <header>
  <div class="brand"><span><svg><use href="#pulse"/></svg></span><h1>模型守护</h1></div>
- <div class="tools"><div class="pill" id="connection"><i class="dot"></i><span id="health">连接中</span><time id="synced"></time></div>
+ <div class="tools"><div class="pill" id="connection"><i class="dot"></i><span id="health">连接中</span><time id="synced" title="最近一次成功同步的时间"></time></div>
  <button id="rulesBtn" aria-label="状态说明" aria-expanded="false" aria-controls="rules" title="状态说明"><svg><use href="#help"/></svg><span>状态说明</span></button></div>
 </header>
 <section class="sheet" id="rules" hidden>
@@ -476,7 +476,7 @@ main{--active-h:clamp(236px,23dvh,370px)}
  <p><strong>恢复</strong>　尚未生效的暂停可以点「撤回」。自动暂停在复查正常后解除。手动暂停须点「继续」。切换到「仅记录」不会解除已有暂停。手动继续不会把结果改成正常，之后仍按策略检测。已结束的轮次不会重启。</p>
  <p><strong>活跃对话</strong>　保留所有进行中的对话，包括正在等待的轮次。已完成或取消的对话仅在最近 1 小时内有检测记录时显示。按最后一次检测完成时间倒序排列，到期后自动移出列表，检测日志保留。</p>
  <p><strong>重新检测</strong>　直接对选中的对话做一次指纹探测，每次约消耗 2–3 次短回答额度。进行中对话仍按所选策略处理，手动暂停继续保留。已停止的对话只测一次，不重启、不自动重试，也不参与后台定时扫描。</p>
- <p>每分钟检查是否到期，常规检测和暂停后的复查都从上次检测开始计时，失败后重试从本次检测结束计时。页面每 3 秒更新本机记录，最多展示最近 300 条。只有实际探测消耗模型额度。</p>
+ <p>每分钟检查是否到期，常规检测和暂停后的复查都从上次检测开始计时，失败后重试从本次检测结束计时。页面可见时每秒同步一次本机记录，右上角显示最近一次成功同步的时间，最多展示最近 300 条。只有实际探测消耗模型额度。已暂停表示同步钩子正在等待。模型请求钩子的输出仅用于诊断，不能保证阻止请求或撤回已有输出。</p>
 </section>
 <section class="sheet prefs">
  <div class="cardhead"><div class="flex"><svg><use href="#pulse"/></svg><h2>全局异常处理</h2></div><span class="bankNote" title="ModelTrace v6 · 2026-12-23 更新">指纹库 · 23 个模型</span></div>
@@ -582,7 +582,7 @@ function connect(ok){
  const failed=good&&['ERROR','PARTIAL'].includes(data.health);
  $('connection').className='pill '+(!good?'c-bad':delayed||failed?'c-warn':'c-good');
  $('health').textContent=!ok?'连接中断':!good?'守护已关闭':delayed?'检测延迟':failed?'检测出错':'实时连接';
- if(ok)$('synced').textContent=clock(data.updated*1000);
+ if(ok)$('synced').textContent=clock(Date.now());
 }
 const currentForm=()=>({normal:+$('normal').value,paused:+$('paused').value,auto:$('auto').value==='on'});
 const sameSettings=(a,b)=>a.normal===b.normal&&a.paused===b.paused&&a.auto===b.auto;
@@ -946,7 +946,9 @@ async function refresh(force=false){
   if(!first&&next.generation!==data.generation){
    dirty=false;lastRows='';saveDisplay('idle','守护已重新启动，已读取当前设置。');
   }
-  data=next;offset=data.updated*1000-Date.now();connect(true);
+  // A repeated snapshot is a successful sync, but must not rewind the countdown.
+  if(first||next.updated!==data.updated)offset=next.updated*1000-Date.now();
+  data=next;connect(true);
   if(first)saveDisplay();
   form();drawRows();countdown();drawLog();
   $('lastTick').textContent=data.last?'上次检查 '+clock(data.last):'等待首次检查';
@@ -960,6 +962,8 @@ async function refresh(force=false){
  }finally{if(token===serial)loading=false}
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
-refresh();setInterval(()=>{if(!document.hidden)refresh()},3000);setInterval(countdown,1000);
+refresh();
+setInterval(()=>{if(!document.hidden)refresh()},1000);
+setInterval(countdown,1000);
 </script>
 </body></html>

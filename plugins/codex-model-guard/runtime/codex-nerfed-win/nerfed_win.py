@@ -23,9 +23,11 @@
 上游致谢（均为 MIT）：
   kiyoakii/is-gpt-nerfed — 检测框架、判定门、passive scanner 设计
   xqy2006/ModelTrace — 指纹库 bank/unified_bank.json、打分核心 bank/fingerprint-core.mjs
-Windows 移植来自 tanis90/codex-nerfed-win。本版使用 Python 3.10+ 和 Node.js 20+。
+Windows 移植来自 tanis90/codex-nerfed-win，本版另适配 macOS。需要 Python 3.10+ 和 Node.js 20+。
 """
 from __future__ import annotations
+
+from pathlib import Path
 
 import argparse
 import contextlib
@@ -339,8 +341,9 @@ def scan_rollout(path: str, hidden=frozenset(), cap_bytes: int = 256 << 20) -> t
 
 
 def state_db() -> str | None:
-    cands = sorted(glob.glob(os.path.join(CODEX_HOME, "state_*.sqlite")))
-    return cands[-1] if cands else None
+    versions = [(int(m[1]), str(path)) for path in Path(CODEX_HOME).glob("state_*.sqlite")
+                if (m := re.fullmatch(r"state_(\d+)\.sqlite", path.name)) and path.is_file()]
+    return max(versions)[1] if versions else None
 
 
 THREAD_COLS = "id, rollout_path, cwd, model, reasoning_effort, updated_at_ms, title, name, archived, thread_source, cli_version"
@@ -355,7 +358,7 @@ def db_threads(limit: int = 100, include_archived: bool = False) -> list[dict]:
              "WHERE archived = 0 AND (thread_source IS NULL OR thread_source NOT IN ('subagent', 'guardian_review'))")
     sql = f"SELECT {THREAD_COLS} FROM threads {where} ORDER BY updated_at_ms DESC LIMIT ?"
     try:
-        con = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=2)
+        con = sqlite3.connect(Path(db).resolve().as_uri()+"?mode=ro", uri=True, timeout=2)
         con.row_factory = sqlite3.Row
         try:
             return [dict(r) for r in con.execute(sql, (limit,)).fetchall()]
@@ -465,6 +468,8 @@ def find_codex_bin() -> str | None:
     p = os.environ.get("NERFED_WIN_CODEX_BIN")
     if p and os.path.exists(p):
         return p
+    if os.name != "nt":
+        return shutil.which("codex")
     # 桌面版自带的 codex 比 npm PATH 上的新、协议与上游测试版本（0.154）更接近，优先使用
     desktop = []
     pattern = os.path.join(os.path.expanduser("~"), "AppData", "Local", "OpenAI", "Codex", "bin", "*", "codex.exe")
@@ -939,7 +944,7 @@ def enable_utf8_console() -> None:
 def main() -> int:
     enable_utf8_console()
     ap = argparse.ArgumentParser(prog="nerfed_win.py",
-                                 description="检测 Codex 是否被静默降智（is-gpt-nerfed 的 Windows CLI 移植）")
+                                 description="检测 Codex 是否被静默降智（Windows / macOS CLI）")
     ap.add_argument("--version", action="version", version=f"nerfed-win {VERSION}")
     sub = ap.add_subparsers(dest="cmd", required=True)
 

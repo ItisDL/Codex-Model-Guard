@@ -4,8 +4,10 @@ function Publish-GuardFiles([object[]]$Items, [string]$BackupRoot) {
     $previous = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'release-1.1.0.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     $stable = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'release-1.1.1.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     $ui = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'release-1.1.2.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+    $publicRelease = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'release-1.2.0.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+    $localPatch = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'release-1.2.1.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     $known = @{}
-    foreach ($row in (@($old.files)+@($previous.files)+@($stable.files)+@($ui.files))) {
+    foreach ($row in (@($old.files)+@($previous.files)+@($stable.files)+@($ui.files)+@($publicRelease.files)+@($localPatch.files))) {
         $known[$row.path] = @($known[$row.path]) + $row.sha256
     }
     $plan = @()
